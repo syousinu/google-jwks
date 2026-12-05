@@ -1,0 +1,33 @@
+name: Sync Google JWKS
+# 定时把谷歌 OAuth2 公钥同步进本仓库。
+# 国内服务器经 jsdelivr CDN 读取本仓库文件绕开 GFW。
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Fetch Google JWKS
+        run: curl -fsSL --max-time 20 https://www.googleapis.com/oauth2/v3/certs -o google-jwks.json
+
+      - name: Commit if changed
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          if git diff --quiet google-jwks.json 2>/dev/null; then
+            echo "no change"
+          else
+            git add google-jwks.json
+            git commit -m "jwks: sync $(date -u +'%F %H:%M')Z"
+            git push
+          fi
